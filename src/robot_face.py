@@ -87,6 +87,7 @@ class DeskBuddy:
 
         self.set_mood("neutral")
         self.animate()
+        self.poll_mood_file()
 
     def set_mood(self, mood):
         self.mood = mood
@@ -96,6 +97,15 @@ class DeskBuddy:
         self.action = name
         self.action_t0 = time.time()
 
+    def poll_mood_file(self):
+     try:
+            with open("mood.txt") as f:
+                m = f.read().strip()
+            if m in EXPRESSIONS and m != self.mood:
+                self.set_mood(m)
+     except OSError:
+            pass
+     self.root.after(200, self.poll_mood_file)
     # ------------------------------------------------------------ loop
     def animate(self):
         now = time.time()
