@@ -1,9 +1,12 @@
 import time
 import cv2
+from ultralytics import YOLO
 import study_state
 from study_state import StudyState
 
-study_state.BREAK_LIMIT = 10      # TESTING ONLY: 10s instead of 5 min. Delete later.
+# study_state.BREAK_LIMIT = 10   # uncomment for quick testing (10s instead of 5 min)
+
+model = YOLO("yolov8n.pt")
 
 
 class Hold:
@@ -30,8 +33,11 @@ while True:
         break
     now = time.time()
 
-    # detectors: fake for now, real ones come in parts 2 and 3
-    phone, closed, away = False, False, False
+    # detectors
+    phone, closed, away = False, False, False   # closed/away come in Part 3
+    if state.mode == "studying":
+        results = model(frame, conf=0.4, verbose=False)[0]
+        phone = any(model.names[int(b.cls[0])] == "cell phone" for b in results.boxes)
 
     phone_s = phone_hold.update(phone, now)
     closed_s = closed_hold.update(closed, now)
