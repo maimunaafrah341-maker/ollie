@@ -27,8 +27,10 @@ class StudyState:
                 return "worried"
             return "peaceful"
         # studying
-        if phone_secs >= 3:
+        if phone_secs >= 45:
             return "angry"
+        if phone_secs >= 15:
+            return "smirk"
         if closed_secs >= 1.5:
             return "sleepy"
         if away_secs >= 10:
