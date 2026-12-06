@@ -128,7 +128,8 @@ while True:
     if key == ord("s"):   state.start()
     elif key == ord("x"): state.stop()
     elif key == ord("b"): state.take_break(now); phone_hold.value = 0.0
-    elif key == ord("e"): state.end_break()
+    elif key == ord("e"): state.end_break(now)
+    elif key == ord("p"): state.give_pass(now)
     elif key == ord("q"): break
 
 cap.release()
