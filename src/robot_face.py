@@ -6,8 +6,8 @@ import random
 import time
 import tkinter as tk
 
-from PIL import ImageOps, ImageTk
-
+from PIL import Image, ImageDraw, ImageOps, ImageTk
+from clock_face import draw_time
 from expressions import EXPRESSIONS
 from eye_renderer import EyeRenderer, W, H
 
@@ -36,6 +36,7 @@ class DeskBuddy:
 
         self.renderer = EyeRenderer()
         self.mood = "neutral"
+        self.poll_clock_file()
         self.cur = {k: float(EXPRESSIONS["neutral"][k]) for k in NUMERIC}
 
         self.t0 = time.time()
@@ -88,6 +89,7 @@ class DeskBuddy:
         self.set_mood("neutral")
         self.animate()
         self.poll_mood_file()
+        self.clock_text = ""
 
     def set_mood(self, mood):
         self.mood = mood
@@ -96,6 +98,25 @@ class DeskBuddy:
     def do_action(self, name):
         self.action = name
         self.action_t0 = time.time()
+
+    def poll_clock_file(self):
+        try:
+            with open("clock.txt") as f:
+                t = f.read().strip()
+            ok = t == "" or (len(t) == 5 and t[2] == ":")   # ignore half-written text
+            if ok:
+                self.clock_text = t
+        except OSError:
+            pass
+        self.root.after(200, self.poll_clock_file)
+
+    def render_clock(self, text):
+        img = Image.new("1", (W, H), 0)
+        d = ImageDraw.Draw(img)
+        m, s = text.split(":")
+        draw_time(lambda x0, y0, x1, y1: d.rectangle([x0, y0, x1, y1], fill=1),
+                  int(m) * 60 + int(s))
+        return img
 
     def poll_mood_file(self):
      try:
@@ -166,9 +187,12 @@ class DeskBuddy:
         tear_phase = (t * 0.9) % 1.0       # 0.9 = speed, about one drop per 1.1 s
 
         # 6. draw
-                # 6. draw
+            
         tear_phase = (t * 0.9) % 1.0       # 0.9 = speed, about one drop per 1.1 s
-        img = self.renderer.render(p, dx, dy, blink, blink_r, tear_phase)
+        if self.clock_text:
+            img = self.render_clock(self.clock_text)
+        else:
+            img = self.renderer.render(p, dx, dy, blink, blink_r, tear_phase)
         img = ImageOps.colorize(img.convert("L"), "black", EYE_COLOUR)
         img = img.resize((W * SCALE, H * SCALE), resample=0)      # 0 = NEAREST
         self.photo = ImageTk.PhotoImage(img)

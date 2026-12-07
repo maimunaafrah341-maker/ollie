@@ -10,7 +10,7 @@ from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
 # study_state.BREAK_LIMIT = 10   # uncomment for quick testing (10s instead of 5 min)
-
+study_state.MILESTONE = 20
 model = YOLO("yolov8n.pt")
 LEFT  = [33, 160, 158, 133, 153, 144]
 RIGHT = [362, 385, 387, 263, 373, 380]
@@ -76,6 +76,16 @@ def write_mood(mood):
             f.write(mood)
         last_written = mood
 
+last_clock = None
+clock_until = 0.0              # clock is visible until this time
+
+def write_clock(text):
+    global last_clock
+    if text != last_clock:
+        with open("clock.txt", "w") as f:
+            f.write(text)
+        last_clock = text
+
 phone_hold, closed_hold, away_hold = Meter(decay=0.5), Hold(grace=0.3), Hold(grace=0.5)
 
 cap = cv2.VideoCapture(0)
@@ -85,6 +95,7 @@ t_prev = time.time()
 while True:
     ok, frame = cap.read()
     if not ok:
+        print("camera read failed")
         break
     now = time.time()
 
@@ -116,7 +127,14 @@ while True:
     away_s = away_hold.update(away, now)
     mood = state.mood(now, phone_s, closed_s, away_s)
     write_mood(mood)
-    
+    show_clock = now < clock_until and state.mode != "off" and mood in ("neutral", "peaceful")
+    if show_clock:
+        secs = state.break_left(now) if state.mode == "break" else state.study_secs(now)
+        m, s = divmod(int(secs), 60)
+        write_clock(f"{m:02d}:{s:02d}")
+    else:
+        write_clock("")
+
     fps = 1 / max(now - t_prev, 0.001)
     t_prev = now
     cv2.putText(frame, f"{state.mode} | {mood} | {fps:.0f}fps", (20, 40),
@@ -125,12 +143,25 @@ while True:
     cv2.imshow("study mode", frame)
 
     key = cv2.waitKey(1) & 0xFF
-    if key == ord("s"):   state.start()
-    elif key == ord("x"): state.stop()
-    elif key == ord("b"): state.take_break(now); phone_hold.value = 0.0
-    elif key == ord("e"): state.end_break(now)
+    
+    if key == ord("s"):
+        if state.mode == "off":
+            state.start(now)
+        elif state.mode == "break":
+            state.end_break(now)
+        clock_until = now + 5
+    elif key == ord("x"): state.stop(now)
+    elif key == ord("b"):
+        if state.take_break(now):
+            phone_hold.value = 0.0
+            clock_until = now + 5
+    elif key == ord("e"):
+        state.end_break(now)
+        clock_until = now + 5
     elif key == ord("p"): state.give_pass(now)
+    elif key == ord("c"): clock_until = now + 5
     elif key == ord("q"): break
 
+write_clock("")
 cap.release()
 cv2.destroyAllWindows()

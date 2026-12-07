@@ -3,3 +3,8 @@ __pycache__/
 moods.png
 *.pt
 .env
+firmware/
+mood.txt
+clock_test.png
+esp32/wifi_config.py
+clock.txt
